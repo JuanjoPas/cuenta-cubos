@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuenta cubos</title>
+<meta name="claude:search" content="Aplicación para conductores de hormigonera que descargan con grúa y cazo. Se indican los metros cúbicos cargados y el tamaño del cubo, se pulsa un botón grande por cada cubo y la página calcula el tiempo medio por cazo, lo que queda en la cuba y la hora estimada de fin. También cronometra cuánto tarda el hormigón en salir por la punta, aprende esa curva de medio en medio metro y la usa para estimar los metros que quedan. Estilo oscuro de obra con naranja de seguridad y botones grandes para usar con el móvil en la cabina.">
+<meta name="theme-color" content="#1d1d1b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuenta cubos">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOZ: herramienta de obra, directa, se lee de un vistazo con guantes y sol.
+   IDEA: el cuadro de mandos de la hormigonera: una cuba que se vacía.
+   DIBUJO: la cuba con su nivel de hormigón restante y el número grande.
+   COLOR Y LETRA: gris hormigón, tinta casi negra, naranja de seguridad. Barlow Condensed.
+   DISPOSICIÓN: una columna; arriba lo que queda, abajo el botón enorme de cubo. */
+:root{color-scheme:light dark;--bg:light-dark(#dcd9d3,#1d1d1b);--card:light-dark(#efede9,#2a2a27);--ink:light-dark(#1b1b19,#f3f0ea);--mute:light-dark(#5d5a54,#a9a59c);--ac:#ff6a13;--ac2:light-dark(#c94a00,#ff8a45);--hr:light-dark(#8e8a82,#7a766d);--line:light-dark(#c4c0b8,#3b3a36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+h1,h2,.big,.btn,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:48px;border-radius:12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+h1 span{color:var(--ac)}
+.est{font-size:14px;color:var(--mute)}
+</style>
+<header><h1>Cuenta <span>cubos</span></h1><div class="est" id="estado">Preparado</div></header>
+
+<!-- ===== PREPARACIÓN ===== -->
+<style>
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
+.lab{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+.step{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;align-items:center}
+.step button{background:var(--line);font-size:30px;font-weight:700;min-height:64px}
+.step input{width:100%;min-height:64px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;font:700 40px "Barlow Condensed",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex:1 1 70px;background:var(--bg);border:2px solid var(--line);font-weight:600;font-size:18px;min-height:56px}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#1b1b19}
+.otro{margin-top:8px;display:flex;gap:8px;align-items:center;font-size:15px;color:var(--mute)}
+.otro input{width:100px;min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;padding:0 10px}
+.resumen{font-size:16px;margin-top:4px}
+.resumen b{font-size:20px}
+.btn{width:100%;font-size:28px;font-weight:700;min-height:76px;background:var(--ac);color:#1b1b19;letter-spacing:.5px}
+</style>
+<section id="prep">
+  <div class="card">
+    <p class="lab">Metros cúbicos que llevas</p>
+    <div class="step">
+      <button id="m3menos" aria-label="Restar medio metro">−</button>
+      <input id="m3" type="number" inputmode="decimal" step="0.5" min="0.5" max="15" value="8" aria-label="Metros cúbicos">
+      <button id="m3mas" aria-label="Sumar medio metro">+</button>
+    </div>
+  </div>
+  <div class="card">
+    <p class="lab">Tamaño del cubo (cazo) de la grúa</p>
+    <div class="chips" id="cubos"></div>
+    <label class="otro">Otro: <input id="cuboOtro" type="number" inputmode="numeric" min="50" max="2000" placeholder="litros"> litros</label>
+  </div>
+  <div class="card">
+    <p class="lab">Cazos para calcular el ritmo</p>
+    <div class="step">
+      <button id="calMenos" aria-label="Menos cazos">−</button>
+      <input id="cal" type="number" inputmode="numeric" min="1" max="10" value="3" aria-label="Cazos de calibración">
+      <button id="calMas" aria-label="Más cazos">+</button>
+    </div>
+    <p class="resumen" id="resumenPrep"></p>
+  </div>
+  <button class="btn" id="empezar">EMPEZAR DESCARGA</button>
+</section>
+
+<!-- ===== DESCARGA ===== -->
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:center}
+.big{font-size:clamp(56px,18vw,88px);line-height:.95;font-weight:700}
+.big small{font-size:.4em;font-weight:600;margin-left:4px}
+.sub{font-size:15px;color:var(--mute)}
+.cuba{width:100%;height:auto;display:block}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .6s}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dato{background:var(--card);border-radius:14px;padding:12px}
+.dato .lab{margin:0 0 2px;font-size:13px}
+.num{font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap}
+.num.s{font-size:22px}
+.cubo{width:100%;min-height:150px;border-radius:20px;background:var(--ac);color:#1b1b19;font:700 44px/1 "Barlow Condensed",sans-serif;margin:14px 0 10px;box-shadow:0 6px 0 var(--ac2);transition:transform .08s}
+.cubo:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ac2)}
+.cubo span{display:block;font:600 18px Barlow,sans-serif;margin-top:6px}
+.acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acc button{background:var(--card);font-weight:600;font-size:16px;min-height:56px}
+.acc button.warn{background:#b3261e;color:#fff}
+.aviso{background:var(--card);border-left:6px solid var(--ac);border-radius:10px;padding:10px 12px;font-size:15px;margin-top:10px}
+.lista{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.lista li{background:var(--bg);border-radius:8px;padding:4px 8px;font-size:14px;white-space:nowrap}
+</style>
+<section id="run" class="hide">
+  <div class="card">
+    <p class="lab">Quedan en la cuba (estimado por tiempo)</p>
+    <div class="hero">
+      <div><div class="big" id="queda">–<small>m³</small></div>
+        <div class="sub" id="quedaSub">Esperando el primer cubo</div></div>
+      <svg class="cuba" viewBox="0 0 160 110" role="img" aria-label="Nivel de la cuba">
+        <defs><clipPath id="clip"><path d="M18 30 Q20 14 40 12 L128 24 Q148 30 146 55 Q148 80 128 86 L40 98 Q20 96 18 80 Z"/></clipPath></defs>
+        <path d="M18 30 Q20 14 40 12 L128 24 Q148 30 146 55 Q148 80 128 86 L40 98 Q20 96 18 80 Z" fill="var(--bg)"/>
+        <g clip-path="url(#clip)"><rect id="nivel" x="0" y="110" width="160" height="110" fill="#8e8a82"/>
+          <rect id="nivelTop" x="0" y="110" width="160" height="5" fill="#b8b3a8"/></g>
+        <path d="M18 30 Q20 14 40 12 L128 24 Q148 30 146 55 Q148 80 128 86 L40 98 Q20 96 18 80 Z" fill="none" stroke="var(--ink)" stroke-width="4"/>
+        <g stroke="var(--ac)" stroke-width="6" opacity=".9"><path d="M62 15 L56 96"/><path d="M98 20 L92 91"/></g>
+        <path d="M146 55 L158 55" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="bar"><i id="barra"></i></div>
+    <div class="sub" id="pct" style="margin-top:4px">0 % descargado</div>
+  </div>
+
+  <div class="grid">
+    <div class="dato"><p class="lab">Por cubos contados</p><div class="num" id="porCubos">–</div><div class="sub" id="porCubosSub"></div></div>
+    <div class="dato"><p class="lab">Fin estimado</p><div class="num" id="fin">–</div><div class="sub" id="finSub"></div></div>
+    <div class="dato"><p class="lab">Tiempo por cazo</p><div class="num" id="media">–</div><div class="sub" id="mediaSub"></div></div>
+    <div class="dato"><p class="lab">Transcurrido</p><div class="num" id="trans">0:00</div><div class="sub" id="ritmo"></div></div>
+  </div>
+
+  <button class="cubo" id="btnCubo">+1 CUBO NUEVO<span id="btnCuboSub">Toca cada vez que se llene el cazo</span></button>
+  <div class="acc">
+    <button id="deshacer">Deshacer</button>
+    <button id="pausa">Pausa</button>
+    <button id="terminar">Terminar</button>
+  </div>
+  <div class="aviso" id="aviso">Al empezar ya cuenta el cubo 1. Pulsa <b>+1 CUBO</b> cada vez que el gruista llene un cazo nuevo. Con los primeros 3 cazos calculo el ritmo. Si usas SACAR y SALE, el SALE ya cuenta el cubo: no hace falta pulsar los dos.</div>
+  <div class="card" style="margin-top:14px"><p class="lab">Tiempos de cada cazo</p><ul class="lista" id="lista"><li>Aún ninguno</li></ul></div>
+</section>
+
+<!-- ===== SALIDA DEL HORMIGÓN ===== -->
+<style>
+.sal{width:100%;min-height:110px;border-radius:18px;background:var(--ink);color:var(--bg);font:700 38px/1 "Barlow Condensed",sans-serif;margin-top:4px}
+.sal.on{background:#2e7d32;color:#fff}
+.sal span{display:block;font:600 16px Barlow,sans-serif;margin-top:6px}
+.res{font-size:17px;margin:10px 0 0}
+.res b{font-family:"Barlow Condensed",sans-serif;font-size:28px}
+.corr{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.corr button{background:var(--bg);min-height:44px;padding:0 14px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.borrar{background:var(--bg);margin-top:10px;width:100%;font-weight:600}
+.borrar.warn{background:#b3261e;color:#fff}
+</style>
+<section id="salida" class="card">
+  <p class="lab" id="salidaLab">Salida del hormigón</p>
+  <button class="sal" id="btnSalida">SACAR<span>Púlsalo al poner la cuba a descargar</span></button>
+  <p class="res" id="salidaRes"></p>
+  <div class="corr hide" id="corr">Última medición: <span id="corrTxt"></span>
+    <button id="corrMenos">−0,5</button><button id="corrMas">+0,5</button><button id="corrBorra">Borrar</button></div>
+</section>
+
+<section id="tablaCard" class="card">
+  <p class="lab">Lo que ha aprendido tu cuba</p>
+  <div id="tabla"></div>
+  <button class="borrar" id="borrarTabla">Borrar todo lo aprendido</button>
+</section>
+
+<!-- ===== FIN ===== -->
+<section id="fin2" class="hide">
+  <div class="card">
+    <p class="lab">Descarga terminada</p>
+    <div class="big" id="finTot">0:00</div>
+    <p class="resumen" id="finRes"></p>
+  </div>
+  <button class="btn" id="nueva">NUEVA DESCARGA</button>
+</section>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CLAVE='cuentacubos.v1';
+const TAMS=[500,400,350,250];
+let S={m3:8,cubo:500,cal:3,fase:'prep',t0:0,pausado:0,pausaIni:null,toques:[],tFin:0};
+try{const g=JSON.parse(localStorage.getItem(CLAVE));if(g&&g.fase)S=Object.assign(S,g)}catch(e){}
+const guardar=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(S))}catch(e){}};
+// Curva aprendida: se guarda aparte para que no se borre al empezar otra descarga
+const CLAVE_CURVA='cuentacubos.curva.v1';
+let C=[];
+try{C=JSON.parse(localStorage.getItem(CLAVE_CURVA))||[]}catch(e){}
+const guardarCurva=()=>{try{localStorage.setItem(CLAVE_CURVA,JSON.stringify(C))}catch(e){}};
+
+const fm3=v=>v.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
+const fmt=ms=>{ms=Math.max(0,Math.round(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const hora=d=>new Date(d).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+const cuboM3=()=>S.cubo/1000;
+const totalCubos=()=>Math.max(1,Math.ceil(S.m3/cuboM3()-1e-9));
+// Tiempo activo: descuenta las pausas
+const activo=(now=Date.now())=>now-S.t0-S.pausado-(S.pausaIni?now-S.pausaIni:0);
+const ciclos=()=>S.toques.map((t,i)=>t-(i?S.toques[i-1]:0));
+const media=()=>{const c=ciclos();return c.length?c.reduce((a,b)=>a+b,0)/c.length:0};
+
+// ---- Preparación ----
+function pintarPrep(){
+  $('m3').value=S.m3;$('cal').value=S.cal;
+  $('cubos').innerHTML=TAMS.map(t=>`<button class="chip${S.cubo===t?' on':''}" data-t="${t}">${t} L</button>`).join('');
+  $('cuboOtro').value=TAMS.includes(S.cubo)?'':S.cubo;
+  const n=totalCubos(),parcial=S.m3/cuboM3()%1>1e-6;
+  $('resumenPrep').innerHTML=`Son <b>${n} cubos</b> de ${S.cubo} L${parcial?' (el último a medias)':''}.`;
+}
+const setM3=v=>{S.m3=Math.min(15,Math.max(0.5,Math.round((+v||0)*2)/2));guardar();pintarPrep()};
+const setCal=v=>{S.cal=Math.min(10,Math.max(1,Math.round(+v||3)));guardar();pintarPrep()};
+$('m3menos').onclick=()=>setM3(S.m3-0.5);$('m3mas').onclick=()=>setM3(S.m3+0.5);
+$('m3').onchange=e=>setM3(e.target.value);
+$('calMenos').onclick=()=>setCal(S.cal-1);$('calMas').onclick=()=>setCal(S.cal+1);
+$('cal').onchange=e=>setCal(e.target.value);
+$('cubos').onclick=e=>{const b=e.target.closest('.chip');if(b){S.cubo=+b.dataset.t;guardar();pintarPrep()}};
+$('cuboOtro').onchange=e=>{const v=Math.round(+e.target.value);if(v>=50&&v<=2000){S.cubo=v;guardar();pintarPrep()}};
+
+$('empezar').onclick=()=>{S.fase='run';S.t0=Date.now();S.pausado=0;S.pausaIni=null;S.toques=[];S.primer=false;S.med=null;guardar();despertar();mostrar()};
+
+// ---- Descarga ----
+function cubo(){
+  if(S.fase!=='run')return;
+  if(S.pausaIni){S.pausado+=Date.now()-S.pausaIni;S.pausaIni=null}
+  S.primer=true;
+  if(1+S.toques.length>=totalCubos()){guardar();return}
+  S.toques.push(activo());guardar();
+  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  pintar();
+}
+$('btnCubo').onclick=cubo;
+$('deshacer').onclick=()=>{S.toques.pop();guardar();pintar()};
+$('pausa').onclick=()=>{if(S.pausaIni){S.pausado+=Date.now()-S.pausaIni;S.pausaIni=null}else S.pausaIni=Date.now();guardar();pintar()};
+let armado=0;
+$('terminar').onclick=()=>{
+  if(Date.now()-armado>3000){armado=Date.now();$('terminar').textContent='¿Seguro?';$('terminar').classList.add('warn');return}
+  if(S.pausaIni){S.pausado+=Date.now()-S.pausaIni;S.pausaIni=null}
+  S.tFin=activo();S.fase='fin';guardar();mostrar();
+};
+$('nueva').onclick=()=>{S.fase='prep';S.toques=[];guardar();mostrar()};
+
+function pintar(){
+  if(S.fase!=='run')return;
+  if(armado&&Date.now()-armado>3000){armado=0;$('terminar').textContent='Terminar';$('terminar').classList.remove('warn')}
+  const now=Date.now(),act=activo(now),N=totalCubos(),c=cuboM3();
+  const hechos=Math.min(N,1+S.toques.length),med=media(),nc=S.toques.length;
+  const calibrado=nc>=S.cal;
+  // Por cubos contados
+  const restC=Math.max(0,S.m3-hechos*c);
+  $('porCubos').textContent=fm3(restC)+' m³';
+  $('porCubosSub').textContent=`Cubo ${hechos} de ${N}`;
+  $('trans').textContent=fmt(act);
+  $('pausa').textContent=S.pausaIni?'Seguir':'Pausa';
+  $('estado').textContent=S.pausaIni?'En pausa':'Descargando';
+  $('lista').innerHTML=nc?ciclos().map((t,i)=>`<li>${i+1}º ${fmt(t)}</li>`).join(''):'<li>Aún ninguno</li>';
+  $('btnCuboSub').textContent=hechos>=N?'Último cubo en marcha':`Siguiente: cubo ${hechos+1} de ${N}`;
+  let restT=null,pct=hechos*c/S.m3;
+  if(med>0){
+    // Estimación por tiempo: desde el último cubo marcado, al ritmo medio
+    const desde=act-S.toques[nc-1],extra=Math.floor(desde/med);
+    const est=Math.min(N,hechos+extra);
+    restT=Math.max(0,S.m3-est*c);pct=Math.min(1,est*c/S.m3);
+    const falta=Math.max(0,(N-est)*med-(desde-extra*med));
+    $('fin').textContent=falta>0?hora(now+falta):'Ya';
+    $('finSub').textContent=falta>0?'en '+fmt(falta):'Debería estar acabando';
+    $('media').textContent=fmt(med);
+    $('mediaSub').textContent=calibrado?`Media de ${nc} cazos`:`Provisional (${nc} de ${S.cal})`;
+    $('ritmo').textContent='Ritmo: '+fm3(c/(med/3600000))+' m³/h';
+    $('quedaSub').textContent=`≈ ${N-est} cubos · ${calibrado?'ritmo calculado':'estimación provisional'}`;
+    $('aviso').classList.toggle('hide',calibrado);
+  }else{
+    $('fin').textContent='–';$('finSub').textContent='Falta el primer cazo';
+    $('media').textContent='–';$('mediaSub').textContent=`Necesito ${S.cal} cazos`;
+    $('ritmo').textContent='';$('quedaSub').textContent='Esperando el primer cubo';
+  }
+  const q=restT===null?restC:restT;
+  $('queda').innerHTML=fm3(q)+'<small>m³</small>';
+  $('barra').style.width=Math.round(pct*100)+'%';
+  $('pct').textContent=Math.round(pct*100)+' % descargado';
+  const y=12+86*(1-q/S.m3);
+  $('nivel').setAttribute('y',y);$('nivelTop').setAttribute('y',y);
+}
+
+// ---- Salida del hormigón: tiempo desde SACAR hasta que asoma por la punta ----
+// m³ que hay en la cuba ahora mismo (cubos ya llenados)
+const enCuba=()=>{const llenos=S.primer?1+S.toques.length:0;return Math.max(0,S.m3-cuboM3()*llenos)};
+// Agrupa las mediciones de medio en medio metro
+function tramos(){
+  const g={};
+  for(const p of C){const k=Math.round(p.m*2)/2;(g[k]=g[k]||[]).push(p.s)}
+  return Object.keys(g).map(k=>({m:+k,s:g[k].reduce((a,b)=>a+b,0)/g[k].length,n:g[k].length})).sort((a,b)=>b.m-a.m);
+}
+// De un tiempo de salida a m³, interpolando entre tramos
+function estimar(t){
+  const p=tramos().sort((a,b)=>a.s-b.s);
+  if(p.length<2)return null;
+  if(t<=p[0].s)return{m:p[0].m,borde:'≥ '};
+  const u=p[p.length-1];
+  if(t>=u.s)return{m:u.m,borde:'≤ '};
+  for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];
+    if(t>=a.s&&t<=b.s){const f=(t-a.s)/((b.s-a.s)||1);return{m:a.m+(b.m-a.m)*f,borde:''}}}
+  return null;
+}
+const medio=v=>Math.round(v*2)/2;
+let ultimo=-1;
+$('btnSalida').onclick=()=>{
+  if(!S.med){S.med={ini:Date.now(),m:S.fase==='run'?enCuba():null};guardar();pintarSalida();return}
+  const t=(Date.now()-S.med.ini)/1000,m=S.med.m;S.med=null;
+  const e=estimar(t);
+  let txt=`Salió en <b>${t.toFixed(1).replace('.',',')} s</b>`;
+  txt+=e?` → quedan <b>${e.borde}${fm3(medio(e.m))} m³</b>`:' · aún no tengo datos para estimar';
+  if(m!==null){
+    txt+=`<br>Contado: ${fm3(m)} m³ · guardado para aprender`;
+    if(t>=1){C.push({m,s:t,f:Date.now()});ultimo=C.length-1;guardarCurva()}
+    // Al salir el hormigón se llena el cazo: cuenta como cubo
+    if(!S.primer){S.primer=true;guardar()}else cubo();
+  }
+  $('salidaRes').innerHTML=txt;
+  try{navigator.vibrate&&navigator.vibrate([40,40,40])}catch(x){}
+  guardar();pintarSalida();pintarTabla();pintar();
+};
+const corregir=d=>{if(C[ultimo]){C[ultimo].m=Math.max(0,C[ultimo].m+d);guardarCurva();pintarSalida();pintarTabla()}};
+$('corrMenos').onclick=()=>corregir(-0.5);
+$('corrMas').onclick=()=>corregir(0.5);
+$('corrBorra').onclick=()=>{if(C[ultimo]){C.splice(ultimo,1);ultimo=-1;guardarCurva();pintarSalida();pintarTabla()}};
+let armadoT=0;
+$('borrarTabla').onclick=()=>{
+  if(Date.now()-armadoT>3000){armadoT=Date.now();$('borrarTabla').textContent='¿Seguro? Toca otra vez';$('borrarTabla').classList.add('warn');return}
+  C=[];ultimo=-1;guardarCurva();armadoT=0;pintarTabla();pintarSalida();
+};
+function pintarSalida(){
+  const b=$('btnSalida');
+  if(S.med){b.classList.add('on');b.innerHTML=`SALE · ${fmt(Date.now()-S.med.ini)}<span>Púlsalo cuando asome por la punta</span>`}
+  else{b.classList.remove('on');b.innerHTML='SACAR<span>Púlsalo al poner la cuba a descargar</span>'}
+  $('salidaLab').textContent=S.fase==='run'?`Salida del hormigón · ahora hay ${fm3(enCuba())} m³ en la cuba`:'Medir lo que queda por la salida';
+  const p=C[ultimo];
+  $('corr').classList.toggle('hide',!p);
+  if(p)$('corrTxt').textContent=`${fm3(p.m)} m³ → ${p.s.toFixed(1).replace('.',',')} s`;
+  if(armadoT&&Date.now()-armadoT>3000){armadoT=0;$('borrarTabla').textContent='Borrar todo lo aprendido';$('borrarTabla').classList.remove('warn')}
+}
+function pintarTabla(){
+  const t=tramos();
+  $('tabla').innerHTML=t.length?`<table><tr><th>En la cuba</th><th>Tarda en salir</th><th>Mediciones</th></tr>${t.map(r=>`<tr><td>${fm3(r.m)} m³</td><td>${r.s.toFixed(1).replace('.',',')} s</td><td>${r.n}</td></tr>`).join('')}</table>`
+    :'<p class="sub">Todavía nada. Durante una descarga, pulsa SACAR y luego SALE en cada cazo y se irá rellenando sola.</p>';
+  $('borrarTabla').classList.toggle('hide',!t.length);
+}
+
+function mostrar(){
+  $('salida').classList.toggle('hide',S.fase==='fin');
+  $('tablaCard').classList.toggle('hide',S.fase!=='prep');
+  pintarSalida();pintarTabla();
+  $('prep').classList.toggle('hide',S.fase!=='prep');
+  $('run').classList.toggle('hide',S.fase!=='run');
+  $('fin2').classList.toggle('hide',S.fase!=='fin');
+  if(S.fase==='prep'){$('estado').textContent='Preparado';pintarPrep()}
+  if(S.fase==='run')pintar();
+  if(S.fase==='fin'){
+    const med=media(),n=1+S.toques.length;
+    $('estado').textContent='Terminado';
+    $('finTot').textContent=fmt(S.tFin);
+    $('finRes').innerHTML=`${fm3(S.m3)} m³ con cubo de ${S.cubo} L · ${n} cubos marcados`+(med?` · <b>${fmt(med)}</b> por cazo de media · ${fm3(cuboM3()/(med/3600000))} m³/h`:'');
+  }
+}
+
+// Mantener la pantalla encendida durante la descarga
+let bloqueo=null;
+async function despertar(){try{if(S.fase==='run'&&'wakeLock'in navigator&&!bloqueo){bloqueo=await navigator.wakeLock.request('screen');bloqueo.addEventListener('release',()=>bloqueo=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){despertar();pintar()}});
+
+setInterval(()=>{pintar();if(S.med||armadoT)pintarSalida()},250);
+mostrar();despertar();
+}
+</script>
+</body>
+</html>
