@@ -37,8 +37,75 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
 h1 span{color:var(--ac)}
 .est{font-size:14px;color:var(--mute)}
+.cab{display:flex;align-items:center;gap:10px}
+.ayudaBtn{width:48px;height:48px;border-radius:50%;background:var(--card);border:2px solid var(--line);font:700 24px "Barlow Condensed",sans-serif}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.hoja{background:var(--bg);width:100%;max-width:600px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px max(4vw,16px) 28px}
+.hoja h2{font-size:28px;margin:0;line-height:1.1}
+.hoja h3{font:700 20px "Barlow Condensed",sans-serif;margin:18px 0 6px;color:var(--ac2)}
+.hoja p,.hoja li{font-size:16px;margin:4px 0}
+.hoja ul{padding-left:20px;margin:4px 0}
+.hojaCab{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-18px;background:var(--bg);padding:6px 0}
+.cerrar{background:var(--ac);color:#1b1b19;font-weight:700;padding:0 18px}
 </style>
-<header><h1>Cuenta <span>cubos</span></h1><div class="est" id="estado">Preparado</div></header>
+<header><h1>Cuenta <span>cubos</span></h1><div class="cab"><div class="est" id="estado">Preparado</div><button class="ayudaBtn" id="ayudaBtn" aria-label="Ayuda">?</button></div></header>
+
+<div class="velo hide" id="ayuda" role="dialog" aria-modal="true" aria-labelledby="ayudaTit">
+ <div class="hoja">
+  <div class="hojaCab"><h2 id="ayudaTit">Cómo se usa</h2><button class="cerrar" id="ayudaCerrar">Cerrar</button></div>
+
+  <h3>Para qué sirve</h3>
+  <p>Para saber en todo momento, mientras descargas con grúa y cazo, <b>cuánto hormigón queda en la cuba</b> y <b>a qué hora vas a terminar</b>, sin tener que llevar la cuenta de cabeza.</p>
+  <p>Lo calcula de tres formas, y puedes comparar unas con otras:</p>
+  <ul>
+   <li><b>Por tiempo</b>: mide lo que tarda el gruista en cada cazo y, con ese ritmo, estima lo que va quedando.</li>
+   <li><b>Por cubos</b>: cuenta los cazos que marcas.</li>
+   <li><b>Por la salida del hormigón</b>: aprende cuánto tarda en asomar por la punta según lo llena que esté la cuba, como tus pegatinas, pero con el reloj.</li>
+  </ul>
+
+  <h3>1. Antes de descargar</h3>
+  <ul>
+   <li>Pon los <b>m³</b> que llevas (con − y + va de medio en medio metro).</li>
+   <li>Elige el <b>cubo de la grúa</b>: 500, 400, 350, 250 litros u otro.</li>
+   <li><b>Cazos para calcular el ritmo</b>: con cuántos cazos saca la media (3 por defecto).</li>
+   <li>Pulsa <b>Empezar descarga</b>. Eso ya cuenta como el cubo 1.</li>
+  </ul>
+
+  <h3>2. Durante la descarga</h3>
+  <ul>
+   <li><b>+1 cubo nuevo</b>: cada vez que el gruista llene un cazo.</li>
+   <li><b>Deshacer</b>: quita el último cubo si te equivocas.</li>
+   <li><b>Pausa / Seguir</b>: si la grúa para, para que no cuente ese tiempo.</li>
+   <li><b>Terminar</b>: tócalo dos veces seguidas para cerrar la descarga.</li>
+  </ul>
+
+  <h3>3. Qué te dice</h3>
+  <ul>
+   <li><b>Quedan en la cuba</b>: lo que debería quedar según el tiempo y el ritmo medio. Si dejas de pulsar, sigue calculando solo.</li>
+   <li><b>Por cubos contados</b>: lo que queda según los cubos que has marcado.</li>
+   <li><b>Fin estimado</b>: a qué hora terminas y cuánto falta.</li>
+   <li><b>Tiempo por cazo</b> y <b>ritmo</b> en m³/h. Pone "provisional" hasta tener los cazos del ritmo.</li>
+  </ul>
+
+  <h3>4. Salida del hormigón (opcional)</h3>
+  <p>Aprende cuánto tarda el hormigón en asomar por la punta según lo que queda en la cuba, y luego te lo estima.</p>
+  <ul>
+   <li>En cada cazo: <b>Sacar</b> al poner la cuba a descargar y <b>Sale</b> cuando asoma. El Sale ya cuenta el cubo: no pulses también +1.</li>
+   <li>Cada medición se guarda sola en la tabla de medio en medio metro. Con 2 tramos ya puede estimar.</li>
+   <li>Si una medición sale mal: <b>−0,5 / +0,5</b> para corregir los m³ o <b>Borrar</b>.</li>
+   <li>Desde la pantalla de inicio puedes medir sin descarga en marcha: solo te dice cuánto queda, no aprende.</li>
+   <li>Para que valga: <b>mismas revoluciones</b> siempre y la cuba <b>girando hacia dentro</b> antes de sacar.</li>
+  </ul>
+
+  <h3>5. Bueno saber</h3>
+  <ul>
+   <li>La pantalla no se apaga durante la descarga (si el móvil lo permite).</li>
+   <li>Si se bloquea el móvil o cierras la app, la descarga sigue guardada.</li>
+   <li>Todo se guarda en este móvil y este navegador. Si borras los datos del navegador, se pierde la tabla aprendida.</li>
+   <li>Para tenerla como app: abre el enlace y dale a <b>Añadir a pantalla de inicio</b>.</li>
+  </ul>
+ </div>
+</div>
 
 <!-- ===== PREPARACIÓN ===== -->
 <style>
@@ -370,6 +437,13 @@ function mostrar(){
     $('finRes').innerHTML=`${fm3(S.m3)} m³ con cubo de ${S.cubo} L · ${n} cubos marcados`+(med?` · <b>${fmt(med)}</b> por cazo de media · ${fm3(cuboM3()/(med/3600000))} m³/h`:'');
   }
 }
+
+// Ayuda
+const abrirAyuda=a=>{$('ayuda').classList.toggle('hide',!a);if(a)$('ayudaCerrar').focus()};
+$('ayudaBtn').onclick=()=>abrirAyuda(true);
+$('ayudaCerrar').onclick=()=>abrirAyuda(false);
+$('ayuda').onclick=e=>{if(e.target.id==='ayuda')abrirAyuda(false)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')abrirAyuda(false)});
 
 // Mantener la pantalla encendida durante la descarga
 let bloqueo=null;
